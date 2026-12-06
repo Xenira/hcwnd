@@ -16,10 +16,11 @@ itertools = { workspace = true }
 indexmap = { workspace = true }
 serde_json = { workspace = true }
 url = { workspace = true }
-serde_with = "3.23.0"
+serde_with = "3.25.0"
 rust-i18n = { workspace = true }
 api = { workspace = true }
 typed-builder = "0.23.2"
+color = "0.3.3"
 
 [package.metadata.i18n]
 default-locale = "en"

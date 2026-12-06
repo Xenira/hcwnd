@@ -1,11 +1,11 @@
 use std::{borrow::Cow, fmt::Display};
 
-use api::{festival::Festival, UiState};
-use maud::{html, Markup, Render};
+use api::{UiState, festival::Festival};
+use maud::{Markup, Render, html};
 use typed_builder::TypedBuilder;
 
 use crate::{
-    component::EventCard,
+    component::FestivalCard,
     primitive::{input::Search, select::Select},
     view::View,
 };
@@ -66,7 +66,7 @@ impl View for Home {
                     }
                     #search-results {
                         @for event in &self.events {
-                            (EventCard::from(event).render())
+                            (FestivalCard::from(event).render())
                         }
                     }
                 }

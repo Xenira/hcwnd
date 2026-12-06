@@ -1,10 +1,10 @@
 use std::fmt::Display;
 
-use api::{user::User, UiState};
-use maud::{html, Markup, Render, DOCTYPE};
+use api::{UiState, user::User};
+use maud::{DOCTYPE, Markup, Render, html};
 
 use crate::{
-    component::{menu_item, Icons},
+    component::{Icons, menu_item},
     event,
     primitive::nav::{Nav, NavEntry, NavEntryAlignment, NavEntryDropdown, NavEntrySimple},
     user::{self},
@@ -62,7 +62,7 @@ fn nav_bar(state: &UiState) -> Markup {
     entries.push(
         NavEntrySimple::builder()
             .label(t!("app.menu.create_event", locale = &state.locale))
-            .href(api::routes::festival::new::details_step::url())
+            .href(api::routes::festival::new::main::url())
             .alignment(NavEntryAlignment::Right)
             .icon(Icons::Create)
             .build()
@@ -112,8 +112,16 @@ fn nav_bar(state: &UiState) -> Markup {
 }
 
 fn scripts() -> Markup {
+    let live_reload_script = if cfg!(debug_assertions) {
+        html! {
+            script src=(api::routes::assets::file::url("live_reload.js")) {}
+        }
+    } else {
+        html! {}
+    };
     html! {
         script src=(api::routes::assets::file::url("htmx.min.js")) {}
+        (live_reload_script)
     }
 }
 

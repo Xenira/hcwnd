@@ -1,8 +1,7 @@
 use actix_htmx::Htmx;
 use actix_web::{
-    get,
+    HttpResponse, Responder, ResponseError, get,
     web::{self, Data, ServiceConfig},
-    HttpResponse, Responder, ResponseError,
 };
 use anyhow::Context as _;
 use domain::{festival::ports::EventService, user::models::user::User};
@@ -10,13 +9,15 @@ use thiserror::Error;
 use ui::view::{Home, View};
 
 use crate::inbound::http::{
-    user::{Locale, UiStateExtractor},
     AppState,
+    user::{Locale, UiStateExtractor},
 };
 
 pub mod artist;
 pub mod assets;
 pub mod create_artist;
+#[cfg(debug_assertions)]
+pub mod dev;
 pub mod festival;
 pub mod login;
 pub mod logout;
@@ -37,6 +38,9 @@ pub fn configure(cfg: &mut ServiceConfig) {
         .service(web::scope(api::routes::sign_up::SEG).configure(signup::configure))
         .service(web::scope(api::routes::login::SEG).configure(login::configure))
         .service(web::scope(api::routes::logout::SEG).configure(logout::configure));
+
+    #[cfg(debug_assertions)]
+    cfg.service(web::scope(api::routes::_dev::SEG).configure(dev::configure));
 }
 
 #[derive(Error, Debug)]

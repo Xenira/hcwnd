@@ -10,8 +10,8 @@ pub use menu::*;
 mod link;
 pub use link::*;
 
-mod event_card;
-pub use event_card::*;
+mod festival_card;
+pub use festival_card::*;
 
 mod step_indicator;
 pub use step_indicator::*;

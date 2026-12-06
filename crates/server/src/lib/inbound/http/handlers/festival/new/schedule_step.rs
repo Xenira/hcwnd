@@ -1,17 +1,24 @@
 use actix_htmx::Htmx;
+use actix_session::Session;
 use actix_web::{
-    get, post,
+    HttpResponse, Responder, get, post,
     web::{self, ServiceConfig},
-    HttpResponse, Responder,
 };
 use api::festival::new::EventCreateScheduleStep;
+use api::routes::festival::new::schedule_step as Route;
 use domain::user::models::user::User;
 use log::debug;
 use serde_qs::web::QsForm;
+use ui::view::{
+    View as _,
+    festival::new::{details::DetailsStep, schedule::ScheduleStep},
+};
 
 use crate::inbound::http::user::{RequestUser, UiStateExtractor};
 
 pub fn configure(cfg: &mut ServiceConfig) {
+    // cfg.route(Route::form::SEG, web::post().to(schedule_step));
+
     // cfg.service(redirect_to_details_step)
     //     .service(schedule_step_form);
     // .route(
@@ -23,6 +30,28 @@ pub fn configure(cfg: &mut ServiceConfig) {
     //     web::post().to(remove_event_day),
     // );
 }
+
+// async fn schedule_step(
+//     _: RequestUser,
+//     state: UiStateExtractor,
+//     form: QsForm<EventCreateDetailsStep>,
+//     session: Session,
+//     htmx: Htmx,
+// ) -> impl Responder {
+//     let details_step = form.into_inner();
+//
+//     session
+//         .insert("event_create_details", details_step)
+//         .unwrap();
+//
+//     let schedule_view = ScheduleStep::builder().details(details_step).build();
+//
+//     if htmx.is_htmx {
+//         schedule_view.render(&state)
+//     } else {
+//         schedule_view.full_page(&state)
+//     }
+// }
 
 // User should not be able to access this step directly, so we redirect them to the first step of the flow
 // #[get("")]

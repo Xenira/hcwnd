@@ -5,55 +5,104 @@ use serde::{Deserialize, Serialize};
 use url::Url;
 use uuid::Uuid;
 
-use crate::{day::EventDay, serde_utils::SwitchValue};
+use crate::{
+    day::{EventDay, NewEventDay},
+    serde_utils::SwitchValue,
+};
+
+pub mod validation;
+
+#[derive(Debug, Default, Deserialize, Serialize)]
+pub struct EventCreate {
+    pub step: EventCreateStep,
+    pub form: EventCreateForm,
+}
+
+#[derive(Debug, Clone, Default, Deserialize, Serialize)]
+pub enum EventCreateStep {
+    #[default]
+    Details = 0,
+    Schedule = 1,
+    Stages = 2,
+    Confirm = 3,
+}
 
 #[derive(Debug, Deserialize)]
+pub enum EventCreateFormData {
+    Details(EventCreateDetailsStep),
+    Schedule(EventCreateScheduleStep),
+    Stages(EventCreateStagesStep),
+    Confirm(EventCreateConfirmStep),
+}
+
+#[derive(Debug, Default, Deserialize, Serialize)]
+pub struct EventCreateForm {
+    #[serde(flatten)]
+    pub details: EventCreateDetailsStep,
+    #[serde(flatten)]
+    pub schedule: EventCreateScheduleStep,
+    #[serde(flatten)]
+    pub stages: EventCreateStagesStep,
+    #[serde(flatten)]
+    pub confirm: EventCreateConfirmStep,
+}
+
+#[derive(Debug, Deserialize, Serialize, Default)]
 pub struct EventCreateDetailsStep {
     // Details Step
-    pub name: Option<String>,
+    pub name: String,
+    #[serde(default, deserialize_with = "crate::serde_utils::empty_string_as_none")]
+    pub theme: Option<String>,
     pub event_type: EventType,
+    #[serde(default, deserialize_with = "crate::serde_utils::empty_string_as_none")]
     pub description: Option<String>,
     pub venue: Option<Venue>,
     pub image_url: Option<Url>,
-    // Schedule Step
-    pub start_date: Option<NaiveDate>,
-    pub days: Option<Vec<EventDay>>,
-    // Stages Step
-    pub stages: Option<Vec<EventStage>>,
-    pub website: Option<Url>,
-    #[serde(default, deserialize_with = "crate::serde_utils::empty_string_as_none")]
-    // Review Step
-    pub source: Option<String>,
-    #[serde(default, deserialize_with = "crate::serde_utils::empty_string_as_none")]
-    pub source_url: Option<Url>,
 }
 
-impl EventCreateDetailsStep {
-    #[must_use]
-    pub fn new() -> Self {
+#[derive(Debug, Deserialize, Serialize)]
+pub struct EventCreateScheduleStep {
+    // Schedule Step
+    pub start_date: NaiveDate,
+    pub days: Vec<NewEventDay>,
+}
+
+impl Default for EventCreateScheduleStep {
+    fn default() -> Self {
         Self {
-            name: None,
-            event_type: EventType::Indoor,
-            description: None,
-            venue: None,
-            website: None,
-            image_url: None,
-            start_date: None,
-            days: None,
-            stages: None,
-            source: None,
-            source_url: None,
+            start_date: chrono::Local::now().date_naive(),
+            days: vec![NewEventDay {
+                n: 1,
+                start_time: None,
+                end_time: None,
+            }],
         }
     }
 }
 
-impl Default for EventCreateDetailsStep {
+#[derive(Debug, Deserialize, Serialize)]
+pub struct EventCreateStagesStep {
+    pub stages: Vec<EventStage>,
+}
+
+impl Default for EventCreateStagesStep {
     fn default() -> Self {
-        Self::new()
+        Self {
+            stages: vec![EventStage::default()],
+        }
     }
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Default, Deserialize, Serialize)]
+pub struct EventCreateConfirmStep {
+    // Review Step
+    pub website: Option<Url>,
+    pub source: String,
+    #[serde(default, deserialize_with = "crate::serde_utils::empty_string_as_none")]
+    pub source_url: Option<Url>,
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize)]
 pub enum Venue {
     Existing(Uuid),
     New {
@@ -65,8 +114,9 @@ pub enum Venue {
     },
 }
 
-#[derive(Debug, Deserialize, Serialize)]
+#[derive(Debug, Clone, Default, Deserialize, Serialize)]
 pub enum EventType {
+    #[default]
     Indoor,
     Outdoor,
 }
@@ -83,44 +133,16 @@ impl Display for EventType {
 #[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct EventStage {
     pub name: String,
-    pub days: HashMap<usize, SwitchValue>,
+    pub closed_days: HashMap<usize, SwitchValue>,
 }
 
-// impl From<EventCreateDaysStep> for EventCreateDetailsStep {
-//     fn from(days_step: EventCreateDaysStep) -> Self {
-//         Self {
-//             name: days_step.name,
-//             description: Some(days_step.description),
-//             website: Some(days_step.website),
-//             image_url: Some(days_step.image_url),
-//             start_date: days_step.start_date,
-//             days: Some(days_step.days),
-//             stages: days_step.stages,
-//             source: days_step.source,
-//             source_url: days_step.source_url,
-//         }
-//     }
-// }
-
-#[derive(Debug, Deserialize)]
-pub struct EventCreateScheduleStep {
-    // Details Step
-    pub name: String,
-    pub event_type: EventType,
-    pub description: String,
-    pub venue: Uuid,
-    pub image_url: Url,
-    // Schedule Step
-    pub start_date: Option<NaiveDate>,
-    pub days: Option<Vec<EventDay>>,
-    // Stages Step
-    pub stages: Option<Vec<EventStage>>,
-    pub website: Option<Url>,
-    #[serde(default, deserialize_with = "crate::serde_utils::empty_string_as_none")]
-    // Review Step
-    pub source: Option<String>,
-    #[serde(default, deserialize_with = "crate::serde_utils::empty_string_as_none")]
-    pub source_url: Option<Url>,
+impl Default for EventStage {
+    fn default() -> Self {
+        Self {
+            name: "Main Stage".to_string(),
+            closed_days: HashMap::new(),
+        }
+    }
 }
 
 #[derive(Debug, Deserialize)]
@@ -138,62 +160,10 @@ pub struct EventCreateStageStep {
     pub source_url: Option<Url>,
 }
 
-impl From<EventCreateConfirmStep> for EventCreateStageStep {
-    fn from(confirm_step: EventCreateConfirmStep) -> Self {
-        Self {
-            name: confirm_step.name,
-            description: confirm_step.description,
-            website: confirm_step.website,
-            image_url: confirm_step.image_url,
-            start_date: confirm_step.start_date,
-            days: confirm_step.days,
-            stages: confirm_step.stages,
-            source: confirm_step.source,
-            source_url: confirm_step.source_url,
-        }
-    }
-}
-
 impl EventCreateStageStep {
     pub fn populate_stages(&mut self) {
         if self.stages.is_empty() {
-            self.stages.push(EventStage {
-                name: "Main Stage".to_string(),
-                days: HashMap::with_capacity(self.days.len()),
-            });
-        }
-
-        for stage in &mut self.stages {
-            stage
-                .days
-                .retain(|i, _| self.days.iter().any(|d| d.n == *i as u16));
-        }
-
-        for stage in &mut self.stages {
-            for day in &self.days {
-                stage
-                    .days
-                    .entry(day.n as usize)
-                    .or_insert(SwitchValue(true));
-            }
+            self.stages.push(EventStage::default());
         }
     }
-}
-
-#[derive(Debug, Deserialize, Serialize)]
-pub struct EventCreateConfirmStep {
-    pub name: String,
-    pub event_type: EventType,
-    pub description: String,
-    pub venue: Uuid,
-    pub image_url: Url,
-    // Schedule Step
-    pub start_date: NaiveDate,
-    pub days: Vec<EventDay>,
-    // Stages Step
-    pub stages: Vec<EventStage>,
-    pub website: Url,
-    pub source: Option<String>,
-    #[serde(default, deserialize_with = "crate::serde_utils::empty_string_as_none")]
-    pub source_url: Option<Url>,
 }

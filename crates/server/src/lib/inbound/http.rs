@@ -3,13 +3,14 @@ use std::{fs, sync::Arc, time::Duration};
 use actix_htmx::HtmxMiddleware;
 use actix_identity::IdentityMiddleware;
 use actix_multipart::form::MultipartFormConfig;
-use actix_session::{storage::SessionStore, SessionMiddleware};
+use actix_session::{SessionMiddleware, storage::SessionStore};
 use actix_web::{
+    App, HttpResponse,
     cookie::Key,
     dev::ServiceResponse,
-    http::{header, StatusCode},
-    middleware::{Compress, ErrorHandlerResponse, ErrorHandlers},
-    web, App, HttpResponse,
+    http::{StatusCode, header},
+    middleware::{Compress, ErrorHandlerResponse, ErrorHandlers, NormalizePath, TrailingSlash},
+    web,
 };
 use actix_web_helmet::Helmet;
 use anyhow::Context as _;
@@ -18,7 +19,7 @@ use domain::{
     festival::ports::EventService,
     user::{models::user::User, ports::UserService},
 };
-use eventwise::{repository::Repository, store::EventStore, PostgresEventStore};
+use eventwise::{PostgresEventStore, repository::Repository, store::EventStore};
 use imgproxy::SignedUrlRepo;
 use log::info;
 use tracing_actix_web::TracingLogger;
@@ -29,6 +30,7 @@ pub mod actix_macro;
 pub mod event;
 pub mod handlers;
 pub mod mapper;
+pub mod rbac;
 pub mod user;
 
 #[derive(Clone)]
@@ -118,6 +120,7 @@ impl HttpServer {
                 .wrap(HtmxMiddleware)
                 // .service(web::scope("/api").configure(controller::api_v1))
                 // .service(Files::new("/static", "./dist/static"))
+                .wrap(NormalizePath::new(TrailingSlash::Trim))
                 .configure(handlers::configure)
                 .wrap(Compress::default())
         })

@@ -1,5 +1,5 @@
-use api::{festival::Festival, user::User, UiState};
-use maud::{html, Markup, Render};
+use api::{UiState, festival::Festival, user::User};
+use maud::{Markup, Render, html};
 use uuid::Uuid;
 
 use crate::{
@@ -24,6 +24,8 @@ pub fn render(state: &UiState, events: &[Festival], page: usize, has_more: bool)
                 id: Uuid::nil(),
                 name: "hardcore".to_string(),
                 score: 0,
+                admin: true,
+                moderator: true,
             },
             title: "Preview Event".to_string(),
             description: "This is a preview of an event that you can create.".to_string(),

@@ -26,7 +26,11 @@ pub fn render(locale: &str) -> Markup {
             }
             label {
                 (t!("user.sign_in.password.label", locale = locale))
-                input type="password" name="password" required;
+                input
+                    type="password"
+                    name="password"
+                    autocomplete="current-password"
+                    required;
             }
             footer {
                 button.btn-primary

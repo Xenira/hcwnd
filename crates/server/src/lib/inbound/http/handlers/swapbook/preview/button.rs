@@ -1,10 +1,9 @@
 use actix_web::{
-    get,
+    HttpResponse, Responder, get,
     web::{self, Query},
-    HttpResponse, Responder,
 };
 use es_entity::prelude::serde_json;
-use maud::{html, Markup, Render as _};
+use maud::{Markup, Render as _, html};
 use serde::{Deserialize, Serialize};
 use ui::primitive::button::{Button, ButtonClass, LinkButton};
 
@@ -30,6 +29,10 @@ async fn primary(query: Query<ButtonParams>) -> Markup {
         .label(query.label.clone())
         .class(ButtonClass::Flat)
         .build();
+    let link = Button::builder()
+        .label(query.label.clone())
+        .class(ButtonClass::Link)
+        .build();
 
     let link_primary = LinkButton::builder()
         .label(query.label.clone())
@@ -51,6 +54,7 @@ async fn primary(query: Query<ButtonParams>) -> Markup {
         (primary)
         (secondary)
         (flat)
+        (link)
         hr;
         (link_primary)
         (link_secondary)

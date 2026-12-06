@@ -1,6 +1,6 @@
 use std::fmt::Display;
 
-use maud::{html, Markup, Render};
+use maud::{Markup, Render, html};
 use typed_builder::TypedBuilder;
 
 use crate::{
@@ -21,6 +21,8 @@ pub struct Button {
     #[builder(default)]
     button_type: ButtonType,
     #[builder(default)]
+    disabled: bool,
+    #[builder(default)]
     hx_method: Option<HxMethod>,
     #[builder(default)]
     hx_target: Option<String>,
@@ -36,13 +38,14 @@ impl Render for Button {
             button
                 type=(self.button_type)
                 class=(self.class.as_str())
+                disabled[self.disabled]
+                form=[self.form_id.as_ref()]
                 hx-get=[self.hx_method.get_option()]
                 hx-post=[self.hx_method.post_option()]
                 hx-put=[self.hx_method.put_option()]
                 hx-delete=[self.hx_method.delete_option()]
                 hx-target=[self.hx_target.as_ref()]
                 hx-swap=[self.hx_swap.as_ref()]
-                form=[self.form_id.as_ref()]
             {
                 (button_content(&self.label, self.icon.as_ref()))
             }

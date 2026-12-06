@@ -37,12 +37,13 @@ section:has(form:first-child) {
     }
 
     &:not(:has(> [required])) {
-      direction: rtl;
-      text-align: end;
-      input,
-      select,
-      textarea {
+      & {
+        direction: rtl;
+        text-align: end;
+      }
+      > * {
         direction: ltr;
+        text-align: start;
       }
       &::before {
         content: " (optional)";
@@ -53,7 +54,7 @@ section:has(form:first-child) {
     }
   }
 
-  > section {
+  section {
     display: flex;
     padding: 1rem;
     flex-direction: column;

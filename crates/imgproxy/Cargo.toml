@@ -12,6 +12,6 @@ base64 = { workspace = true }
 derive_builder.workspace = true
 hmac = "0.13.0"
 itertools.workspace = true
-sha2 = "0.11.0"
+sha2 = "0.11.3"
 thiserror = { workspace = true }
 url = { workspace = true }

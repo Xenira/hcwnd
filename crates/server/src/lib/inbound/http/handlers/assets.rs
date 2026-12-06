@@ -1,7 +1,6 @@
 use actix_web::{
-    get,
+    HttpResponse, Responder, get,
     web::{self, ServiceConfig},
-    HttpResponse, Responder,
 };
 use mime_guess::from_path;
 use rust_embed::{Embed, RustEmbed};
@@ -35,6 +34,9 @@ struct OpenSans;
 #[include = "*.woff"]
 struct Geist;
 
+#[cfg(debug_assertions)]
+const LIVE_RELOAD_JS: &str = include_str!("../../../../../../../assets/live_reload.js");
+
 const MU_CSS: &str =
     include_str!("../../../../../../../node_modules/@digicreon/mucss/dist/mu.slate.css");
 const STYLE_CSS: &str = include_str!(concat!(env!("ASSET_OUT_DIR"), "/style.css"));
@@ -45,9 +47,13 @@ pub fn configure(cfg: &mut ServiceConfig) {
         .service(style_css)
         .service(htmx_js)
         .service(fonts)
-        .service(geist_font)
-        .service(icons_fill_index)
-        .service(icons_index);
+        .service(geist_font);
+
+    #[cfg(debug_assertions)]
+    cfg.service(live_reload_js);
+
+    // These need to be registered last, because they are catch-all routes that will match any path.
+    cfg.service(icons_fill_index).service(icons_index);
 }
 
 #[get("{_:.*-Fill.*}")]
@@ -75,6 +81,14 @@ async fn htmx_js() -> impl Responder {
     HttpResponse::Ok()
         .content_type("application/javascript")
         .body(HTMX_JS)
+}
+
+#[cfg(debug_assertions)]
+#[get("/live_reload.js")]
+async fn live_reload_js() -> impl Responder {
+    HttpResponse::Ok()
+        .content_type("application/javascript")
+        .body(LIVE_RELOAD_JS)
 }
 
 // #[get("/icons/{_:.*}")]

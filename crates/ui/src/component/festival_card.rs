@@ -1,32 +1,36 @@
 use std::ops::Not as _;
 
 use api::{
-    festival::{new::EventCreateDetailsStep, Festival},
     UiState,
+    festival::{Festival, new::EventCreateDetailsStep},
 };
 use chrono::{DateTime, Local};
-use maud::{html, Markup, Render};
+use maud::{Markup, Render, html};
 use typed_builder::TypedBuilder;
 use uuid::Uuid;
 
 use crate::{
-    component::{icon, Icons},
+    component::{Icons, icon},
     primitive::{
         button::{ButtonClass, LinkButton},
-        card::Card,
+        card::{Card, CardImage},
+        card_svg::CardSvg,
         tag::Tag,
     },
 };
 
 #[derive(TypedBuilder)]
 #[builder(field_defaults(setter(into, strip_option(ignore_invalid, fallback_suffix = "_opt"))))]
-pub struct EventCard {
+pub struct FestivalCard {
     id: Uuid,
     name: String,
+    #[builder(default)]
+    theme: Option<String>,
     location: String,
     start_time: DateTime<Local>,
     end_time: DateTime<Local>,
-    image: String,
+    #[builder(default)]
+    image: Option<String>,
     #[builder(default)]
     saved: bool,
     #[builder(default)]
@@ -37,7 +41,7 @@ pub struct EventCard {
     non_interactive: bool,
 }
 
-impl EventCard {
+impl FestivalCard {
     #[must_use]
     pub fn from_details_step(
         state: &UiState,
@@ -46,7 +50,8 @@ impl EventCard {
     ) -> Self {
         Self::builder()
             .id(Uuid::nil())
-            .name(step.name.as_deref().unwrap_or_default())
+            .name(&step.name)
+            .theme_opt(step.theme.clone())
             .location(
                 t!(
                     "event.create.details_step.preview.location",
@@ -56,7 +61,7 @@ impl EventCard {
             )
             .start_time(Local::now())
             .end_time(Local::now())
-            .image(imag_url.unwrap_or_default())
+            .image_opt(imag_url)
             .flair(
                 t!(
                     "event.create.details_step.preview.flair",
@@ -69,7 +74,7 @@ impl EventCard {
     }
 }
 
-impl Render for EventCard {
+impl Render for FestivalCard {
     fn render(&self) -> Markup {
         let details_button = LinkButton::builder()
             .label("")
@@ -77,6 +82,44 @@ impl Render for EventCard {
             .href(format!("/event/{}", self.id))
             .button_class(ButtonClass::Flat)
             .build();
+
+        let image = if let Some(image) = &self.image {
+            CardImage::Url(image.clone())
+        } else {
+            CardImage::Svg(
+                CardSvg::builder()
+                    .title(format!(
+                        "{}{}",
+                        self.name,
+                        self.theme
+                            .as_ref()
+                            .map_or_default(|theme| format!(": {theme}"))
+                    ))
+                    .build(),
+            )
+        };
+
+        let body = if self.genres.is_empty() {
+            html! {}
+        } else {
+            html! {
+                @if let Some(flair) = &self.flair {
+                    .flair {
+                        (Tag::builder()
+                            .label(flair)
+                            .build())
+                    }
+                }
+                div {
+                    @for (i, genre) in self.genres.iter().enumerate().take(5) {
+                        (Tag::builder()
+                            .label(genre.clone())
+                            .index(i as u8)
+                            .build())
+                    }
+                }
+            }
+        };
 
         let footer = html! {
             @if !self.non_interactive {
@@ -87,35 +130,24 @@ impl Render for EventCard {
         html! {
             .event-card {
                 (Card::builder()
-                    .image(&self.image)
+                    .image(image)
                     .header(html! {
                         strong {
                             (time_range(&self.start_time, &self.end_time))
                         }
                         hgroup {
-                            h3 { (self.name) }
+                            h3 {
+                                (self.name)
+                                @if let Some(theme) = &self.theme {
+                                    small {
+                                        ": " (theme)
+                                    }
+                                }
+                            }
                             p { (self.location) }
                         }
                     })
-                    .body_opt(self.genres.is_empty().not().then(|| {
-                        html! {
-                            @if let Some(flair) = &self.flair {
-                                .flair {
-                                    (Tag::builder()
-                                        .label(flair)
-                                        .build())
-                                }
-                            }
-                            div {
-                                @for (i, genre) in self.genres.iter().enumerate().take(5) {
-                                    (Tag::builder()
-                                        .label(genre.clone())
-                                        .index(i as u8)
-                                        .build())
-                                }
-                            }
-                        }
-                    }))
+                    .body(body)
                     .footer(footer)
                     .build()
                     .render())
@@ -124,7 +156,7 @@ impl Render for EventCard {
     }
 }
 
-impl From<&Festival> for EventCard {
+impl From<&Festival> for FestivalCard {
     fn from(event: &Festival) -> Self {
         Self::builder()
             .id(event.id)

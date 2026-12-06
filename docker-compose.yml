@@ -1,6 +1,6 @@
 services:
   traefik:
-    image: traefik:v3.6.10
+    image: ${REGISTRY}/traefik:v3.6.10
     volumes:
       - ${XDG_RUNTIME_DIR}/docker.sock:/var/run/docker.sock:ro
     ports:
@@ -64,8 +64,8 @@ services:
   #     # - traefik.http.routers.anubis.tls.certresolver=le # Telling Traefik to resolve a Cert for Anubis
 
   postgres:
-    image: postgres:18.3
-    restart: always
+    image: ${REGISTRY}/postgres:18.3
+    # restart: always
     # set shared memory limit when using docker compose
     shm_size: 128mb
     environment:
@@ -75,12 +75,12 @@ services:
     ports:
       - "5432:5432"
   valkey:
-    image: valkey/valkey:9.0.3-alpine
+    image: ${REGISTRY}/valkey/valkey:9.0.3-alpine
     ports:
       - "6379:6379"
 
   imgproxy:
-    image: ghcr.io/imgproxy/imgproxy:v4.0.15
+    image: ${GHCR_REGISTRY}/imgproxy/imgproxy:v4.0.15
     restart: always
     depends_on:
       rustfs_setup:
@@ -103,7 +103,7 @@ services:
     labels:
       - "traefik.enable=true"
       - "traefik.http.routers.imgproxy.rule=Host(`hardcore.localhost`) && PathPrefix(`/image`)"
-      - "traefik.http.routers.imgproxy.entrypoints=websecure"
+      - "traefik.http.routers.imgproxy.entrypoints=websecure,web"
       - "traefik.http.routers.imgproxy.tls=true"
       - "traefik.http.services.imgproxy.loadbalancer.server.port=8080"
 
@@ -111,7 +111,7 @@ services:
     build:
       dockerfile: Dockerfile
       target: swapbook
-    restart: unless-stopped
+    # restart: unless-stopped
     extra_hosts:
       - "backend:${IP_ADDRESS:?}"
     command:
@@ -125,14 +125,14 @@ services:
       - "traefik.http.services.swapbook.loadbalancer.server.port=7007"
 
   rustfs_perms:
-    image: alpine
+    image: ${REGISTRY}/alpine
     user: root
     volumes:
       - ./data/rustfs:/fix_path
     command: chown -R 10001:10001 /fix_path
 
   rustfs:
-    image: rustfs/rustfs:latest
+    image: ${REGISTRY}/rustfs/rustfs:latest
     depends_on:
       rustfs_perms:
         condition: service_completed_successfully

@@ -88,7 +88,7 @@ async fn manifest() -> impl Responder {
         .chain(preview::autocomplete::stories().into_iter())
         .chain(preview::card::stories().into_iter())
         .chain(preview::chip::stories().into_iter())
-        .chain(preview::event_card::stories().into_iter())
+        .chain(preview::festival_card::stories().into_iter())
         .chain(preview::input::stories().into_iter())
         .chain(preview::nav::stories().into_iter())
         .chain(preview::select::stories().into_iter())

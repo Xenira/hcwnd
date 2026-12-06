@@ -13,6 +13,7 @@ pub mod macros;
 pub mod serde_utils;
 pub mod stage;
 pub mod user;
+pub mod validation;
 pub mod venue;
 
 #[derive(Serialize, Deserialize, PartialEq, Eq, Clone, Debug)]
@@ -36,13 +37,30 @@ routes! {
         logout: "logout";
         festival: "festival" => {
             new: "new" => {
+                main: "";
                 details_step: "details" => {
                     form: "";
+                    validate: "validate";
                     validate_name: "validate_name";
                     validate_description: "validate_description";
                     upload_image: "upload_image";
+                    venue: "venue" => {
+                        new: "new";
+                        reset: "reset";
+                    };
                 };
-                schedule_step: "schedule";
+                schedule_step: "schedule" => {
+                    form: "";
+                    validate: "validate";
+                    add_day: "add_day";
+                    remove_day: "remove_day";
+                };
+                stages_step: "stages" => {
+                    form: "";
+                    validate: "validate";
+                    add_stage: "add_stage";
+                    remove_stage: "remove_stage";
+                };
                 confirm_step: "confirm";
             };
             detail: "{festival_id}" (festival_id: uuid::Uuid) => {
@@ -62,11 +80,6 @@ routes! {
         };
         venue: "venue" => {
             search: "search";
-            new: "new" => {
-                inline: "inline" => {
-                    form: "";
-                };
-            };
             detail: "{venue_id}" (venue_id: uuid::Uuid);
         };
         user: "user" => {
@@ -75,19 +88,8 @@ routes! {
         assets: "assets" => {
             file: "{file_path}" (file_path: &str);
         };
+        _dev: "_dev" => {
+            reload: "reload";
+        };
     }
 }
-
-// routes! {
-//     pub mod routes {
-//         home: "";
-//         foo: "foo" => {
-//             bar: "bar";
-//             baz: "baz" => {
-//                 detail: "{baz_id}" (baz_id: i64) => {
-//                     edit: "edit";
-//                 };
-//             };
-//         };
-//     }
-// }

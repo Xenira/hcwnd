@@ -14,8 +14,8 @@ app:
         en: Logout
       profile:
         en: Profile
-      create_event:
-        en: Create Event
+    create_event:
+      en: Create Event
     events:
       en: Events
     artists:

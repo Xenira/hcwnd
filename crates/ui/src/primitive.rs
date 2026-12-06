@@ -1,5 +1,6 @@
 pub mod button;
 pub mod card;
+pub mod card_svg;
 pub mod chip;
 pub mod form;
 pub mod image;

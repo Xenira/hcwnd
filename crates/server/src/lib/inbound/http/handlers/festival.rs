@@ -2,21 +2,21 @@ use std::collections::HashMap;
 
 use actix_htmx::Htmx;
 use actix_web::{
-    web::{self},
     HttpResponse, Responder, ResponseError,
+    web::{self},
 };
 use log::info;
 use thiserror::Error;
 
 use crate::inbound::http::AppState;
 
-pub mod create;
 pub mod day;
+pub mod new;
 pub mod resource;
 
 pub fn configure(cfg: &mut web::ServiceConfig) {
     // cfg.route("", web::post().to(create_event::<ES, AS, US>));
-    cfg.service(web::scope(api::routes::festival::new::SEG).configure(create::configure))
+    cfg.service(web::scope(api::routes::festival::new::SEG).configure(new::configure))
         .service(web::scope("/{event_id}").configure(resource::configure));
 }
 

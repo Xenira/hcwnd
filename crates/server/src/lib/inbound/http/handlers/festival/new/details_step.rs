@@ -1,69 +1,100 @@
 use std::{fs, ops::Deref};
 
 use actix_htmx::{Htmx, SwapType};
-use actix_multipart::form::{bytes::Bytes, tempfile::TempFile, MultipartForm};
+use actix_multipart::form::{MultipartForm, bytes::Bytes, tempfile::TempFile};
+use actix_session::Session;
 use actix_web::{
-    get, post,
+    HttpResponse, Responder, get, post,
     web::{self, ServiceConfig},
-    HttpResponse, Responder,
 };
 use api::routes::festival::new::details_step as Route;
-use api::{festival::new::EventCreateDetailsStep, UiState};
+use api::{
+    UiState,
+    festival::new::{EventCreate, EventCreateDetailsStep},
+};
 use domain::user::models::user::User;
 use imgproxy::{ImageUrl, SignedUrlRepo};
 use log::info;
-use maud::{html, Render as _};
+use maud::{Render as _, html};
 use serde::Deserialize;
 use serde_qs::web::QsForm;
 use ui::{
-    component::EventCard,
+    component::FestivalCard,
     event::create::{
         self,
         name_step::{self},
     },
     partial::venue::VenueInlineForm,
     primitive::form::FormValidation,
-    view::{festival::new::details::DetailsStep, View as _},
+    view::{View as _, festival::new::details::DetailsStep},
 };
 
 use crate::inbound::http::{
-    user::{RequestUser, UiStateExtractor},
     AppState,
+    user::{RequestUser, UiStateExtractor},
 };
 
+mod venue;
+
 pub fn configure(cfg: &mut ServiceConfig) {
-    cfg.route(Route::form::SEG, web::get().to(details_step))
-        .route(Route::validate_name::SEG, web::post().to(validate_name))
-        .route(
-            Route::validate_description::SEG,
-            web::post().to(validate_description),
-        )
-        .route(Route::upload_image::SEG, web::post().to(upload_image));
-    //     .service(details_step_form)
-    // .service(validate_name)
-    // .service(validate_description)
-    // .service(upload_image);
+    // cfg.service(web::scope(Route::venue::SEG).configure(venue::configure))
+    //     .route(Route::form::SEG, web::get().to(details_step))
+    //     .route(Route::form::SEG, web::post().to(details_step))
+    //     // .route(Route::validate::SEG, web::post().to(validate))
+    //     .route(Route::validate_name::SEG, web::post().to(validate_name))
+    //     .route(
+    //         Route::validate_description::SEG,
+    //         web::post().to(validate_description),
+    //     )
+    //     .route(Route::upload_image::SEG, web::post().to(upload_image));
 }
 
-async fn details_step(_: RequestUser, state: UiStateExtractor, htmx: Htmx) -> impl Responder {
-    let details = EventCreateDetailsStep::default();
-    let details_view = DetailsStep::builder().details_step(&details).build();
+// async fn details_step(
+//     _: RequestUser,
+//     state: UiStateExtractor,
+//     form: Option<QsForm<EventCreateDetailsForm>>,
+//     htmx: Htmx,
+// ) -> impl Responder {
+//     let details = form.map_or_default(|f| f.into_inner());
+//     let details_view = DetailsStep::builder().form(&details).build();
+//
+//     if htmx.is_htmx {
+//         details_view.render(&state)
+//     } else {
+//         details_view.full_page(&state)
+//     }
+// }
 
-    let body = if htmx.is_htmx {
-        details_view.render(&state)
-    } else {
-        details_view.full_page(&state)
-    };
+// async fn submit(
+//     _: RequestUser,
+//
 
-    HttpResponse::Ok()
-        .content_type("text/html")
-        .body(body.into_string())
-}
-
-#[derive(Deserialize, Debug)]
-struct ValidateNameForm {
-    name: String,
-}
+// async fn validate(
+//     _: RequestUser,
+//     state: UiStateExtractor,
+//     image_repo: web::Data<SignedUrlRepo>,
+//     form: QsForm<EventCreateDetailsStep>,
+// ) -> impl Responder {
+//     let card = FestivalCard::from_details_step(
+//         &state,
+//         &form,
+//         form.image_url
+//             .as_ref()
+//             .map(|url| image_repo.get(&ImageUrl::new(url)).unwrap()),
+//     );
+//
+//     let validation = DetailsStep::builder()
+//         .details_step(form.deref())
+//         .build()
+//         .validate(&state);
+//
+//     html! {
+//         (DetailsStep::validate_name(&state, &form.name.clone().unwrap_or_default()))
+//         hx-partial hx-target="#preview" {
+//             (card)
+//         }
+//     }
+// }
 
 async fn validate_name(
     _: RequestUser,
@@ -71,7 +102,7 @@ async fn validate_name(
     image_repo: web::Data<SignedUrlRepo>,
     form: QsForm<EventCreateDetailsStep>,
 ) -> impl Responder {
-    let card = EventCard::from_details_step(
+    let card = FestivalCard::from_details_step(
         &state,
         &form,
         form.image_url
@@ -80,19 +111,11 @@ async fn validate_name(
     );
 
     html! {
-        (DetailsStep::validate_name(&state, &form.name.clone().unwrap_or_default()))
+        (DetailsStep::validate_name(&state, &form.name))
         hx-partial hx-target="#preview" {
             (card)
         }
     }
-}
-
-#[get("/venue/new")]
-async fn new_venue(_: RequestUser, state: UiStateExtractor) -> impl Responder {
-    VenueInlineForm::builder()
-        .state(state.deref())
-        .build()
-        .render()
 }
 
 #[derive(Debug, MultipartForm)]
@@ -121,7 +144,7 @@ async fn upload_image(
     let href = image_repo.get(&img).unwrap();
     html! {
         (DetailsStep::image_success(&state, &url))
-        hx-partial hx-target="#preview img" hx-swap="outerHTML"{
+        hx-partial hx-target="#preview img,#preview .card-svg" hx-swap="outerHTML"{
             img src=(href);
         }
     }

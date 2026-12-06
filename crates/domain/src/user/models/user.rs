@@ -1,11 +1,11 @@
 use crate::user::events::*;
-use api::user::User as ApiUser;
 use api::UiState;
+use api::user::User as ApiUser;
 use argon2::{
-    password_hash::phc::SaltString, Argon2, PasswordHash, PasswordHasher, PasswordVerifier,
+    Argon2, PasswordHash, PasswordHasher, PasswordVerifier, password_hash::phc::SaltString,
 };
 use eventwise::{
-    aggregate::Apply as _, aggregate::Create as _, command::Handle as _, event::StreamId, Aggregate,
+    Aggregate, aggregate::Apply as _, aggregate::Create as _, command::Handle as _, event::StreamId,
 };
 use nutype::nutype;
 use secrecy::{ExposeSecret, SecretString};
@@ -64,6 +64,8 @@ impl From<&User> for ApiUser {
             id: user.id.clone().into_inner(),
             name: user.name.as_ref().to_string(),
             score: user.reputation,
+            moderator: false, // TODO: implement moderator check
+            admin: false,     // TODO: implement admin check
         }
     }
 }

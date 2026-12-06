@@ -1,44 +1,54 @@
 use api::{
-    festival::new::{EventCreateDetailsStep, EventType, Venue},
     UiState,
+    festival::new::{EventCreateDetailsStep, EventType},
 };
-use chrono::{Local, NaiveDate};
-use maud::{html, Markup, Render};
-use serde::Deserialize;
+use chrono::Local;
+use maud::{Markup, Render, html};
 use typed_builder::TypedBuilder;
 use url::Url;
 use uuid::Uuid;
 
 use crate::{
-    component::{Autocomplete, EventCard, Lazy, SelectOrCreate},
+    component::FestivalCard,
     event::create::{self},
-    partial::venue::{self, VenueInlineForm},
+    partial::festival::new::venue::VenueSelectOrCreate,
     primitive::{
-        form::{Form, FormValidation, Method},
-        input::{ImageInput, InputType, TextArea, TextField},
+        form::{Form, FormValidation},
+        input::{ImageInput, TextArea, TextField},
         select::Select,
     },
     view::{
-        festival::new::{schedule, step_indicator},
         View,
+        festival::new::{schedule, step_indicator},
     },
 };
 
 const CURRENT_STEP: usize = 0;
 pub const BASE_ROUTE: &str = "/details";
+pub const FORM_ID: &str = "create_event_form";
 
 #[derive(TypedBuilder)]
 #[builder(field_defaults(setter(into, strip_option(ignore_invalid, fallback_suffix = "_opt"))))]
 pub struct DetailsStep<'a> {
-    details_step: &'a EventCreateDetailsStep,
-    // #[builder(default)]
-    // schedule_step: Option<&'a EventCreateScheduleStep>,
+    form: &'a EventCreateDetailsStep,
 }
 
 impl DetailsStep<'_> {
-    fn url(child_route: &str) -> String {
-        format!("{}{BASE_ROUTE}/{child_route}", create::BASE_ROUTE)
-    }
+    // pub fn validate(&self, state: &UiState) -> Markup {
+    //     let default = EventCreateDetailsStep::default();
+    //
+    //     let mut validation_results = Vec::new();
+    //
+    //     if let Some(name) = &self.details_step.name {
+    //         validation_results.push(Self::validate_name(state, name));
+    //     }
+    //
+    //     html! {
+    //         @for validation in validation_results {
+    //             (validation)
+    //         }
+    //     }
+    // }
 
     #[must_use]
     pub fn validate_name(state: &UiState, name: &str) -> Markup {
@@ -68,26 +78,7 @@ impl DetailsStep<'_> {
 
     #[must_use]
     pub fn validate_description(state: &UiState, description: &str) -> Markup {
-        let trimmed_description = description.trim();
-        if trimmed_description.is_empty() {
-            FormValidation::Required(
-                t!(
-                    "event.create.details.description.required",
-                    locale = &state.locale
-                )
-                .to_string(),
-            )
-            .render()
-        } else if (1..=50).contains(&trimmed_description.chars().count()) {
-            FormValidation::Invalid(
-                t!(
-                    "event.create.details.description.too_short",
-                    locale = &state.locale
-                )
-                .to_string(),
-            )
-            .render()
-        } else if trimmed_description.chars().count() > 5000 {
+        if description.chars().count() > 5000 {
             FormValidation::Invalid(
                 t!(
                     "event.create.details.description.too_long",
@@ -119,7 +110,7 @@ impl DetailsStep<'_> {
     pub fn image_input(state: &UiState, required: bool) -> ImageInput<'_> {
         let image = ImageInput::builder()
             .name("image")
-            .upload_url(Self::url("upload_image"))
+            .upload_url(api::routes::festival::new::details_step::upload_image::url())
             .ui_state(state)
             .kind_label(t!(
                 "event.create.details_step.image.label",
@@ -131,59 +122,10 @@ impl DetailsStep<'_> {
 
         image
     }
-
-    fn venue_form(&self, state: &UiState) -> maud::PreEscaped<String> {
-        match self.details_step.venue.as_ref() {
-            Some(Venue::Existing(id)) => SelectOrCreate::Selected(
-                Lazy::<venue::inline_card::InlineCard>::builder()
-                    .id(*id)
-                    .build()
-                    .render(),
-            )
-            .render(),
-            Some(Venue::New {
-                name,
-                address,
-                city,
-                postal_code,
-                country,
-            }) => SelectOrCreate::Create(
-                venue::VenueInlineForm::builder()
-                    .state(state)
-                    .name(name.clone())
-                    .address(address.clone())
-                    .city(city.clone())
-                    .postal_code(postal_code.clone())
-                    .country(country.clone())
-                    .build()
-                    .render(),
-            )
-            .render(),
-            None => SelectOrCreate::None {
-                placeholder: t!(
-                    "event.create.details_step.venue.placeholder",
-                    locale = &state.locale
-                ),
-                search_url: api::routes::venue::search::url(),
-                form_url: api::routes::venue::new::inline::form::url(),
-            }
-            .render(), // Autocomplete::builder()
-                       // .name("q_venue")
-                       // .placeholder(t!(
-                       //     "event.create.details_step.venue.placeholder",
-                       //     locale = &state.locale
-                       // ))
-                       // .search_url("/venue/search")
-                       // .build()
-                       // .render(),
-        }
-    }
 }
 
 impl View for DetailsStep<'_> {
     fn render(&self, state: &UiState) -> Markup {
-        let next_url = format!("{}{}", create::BASE_ROUTE, schedule::BASE_ROUTE);
-
         // let name_step = name_step::render_hidden_inputs(step.name.as_str());
         // let days_step = days_step::render_hidden_inputs(step.start_date, step.days.as_deref());
         // let stages_step = stage_step::render_hidden_inputs(step.stages.as_deref());
@@ -211,7 +153,11 @@ impl View for DetailsStep<'_> {
         //             .build()
         //     }
         //     None =>
-        let venue_form = self.venue_form(state);
+        let venue = &self.form.venue;
+        let venue_form = VenueSelectOrCreate::builder()
+            .state(state)
+            .venue_opt(venue.as_ref())
+            .build();
 
         let event_name = TextField::builder()
             .name("name")
@@ -223,9 +169,21 @@ impl View for DetailsStep<'_> {
                 "event.create.details_step.name.placeholder",
                 locale = &state.locale
             ))
-            .value_opt(self.details_step.name.clone())
-            .validation_endpoint(Self::url("validate_name"))
+            .value(&self.form.name)
+            .validation_endpoint(api::routes::festival::new::details_step::validate_name::url())
             .required(true)
+            .build();
+        let theme = TextField::builder()
+            .name("theme")
+            .label(t!(
+                "event.create.details_step.theme.label",
+                locale = &state.locale
+            ))
+            .placeholder(t!(
+                "event.create.details_step.theme.placeholder",
+                locale = &state.locale
+            ))
+            .value_opt(self.form.theme.clone())
             .build();
         let event_type = Select::builder()
             .name("event_type")
@@ -251,7 +209,7 @@ impl View for DetailsStep<'_> {
                     .to_string(),
                 ),
             ])
-            .value(self.details_step.event_type.to_string())
+            .value(self.form.event_type.to_string())
             .required()
             .build();
         let description = TextArea::builder()
@@ -264,28 +222,23 @@ impl View for DetailsStep<'_> {
                 "event.create.details_step.description.placeholder",
                 locale = &state.locale
             ))
-            .value_opt(self.details_step.description.clone())
-            .validation_endpoint(Self::url("validate_description"))
-            .required()
+            .value_opt(self.form.description.clone())
+            .validation_endpoint(
+                api::routes::festival::new::details_step::validate_description::url(),
+            )
             .build();
-        let image = Self::image_input(state, true);
-
-        let form_content = html! {
-            (event_name)
-            (event_type)
-            (venue_form)
-            (description)
-            (image)
-        };
+        let image = Self::image_input(state, false);
 
         // TODO: Add hidden inputs
 
         let form = Form::builder()
-            .id("create_event_form")
-            .url(next_url)
+            .state(state)
+            .id(FORM_ID)
+            .url(api::routes::festival::new::schedule_step::form::url())
             .header(form_header)
             .submit_label(t!("event.create.next", locale = &state.locale))
             .add_form_element(event_name)
+            .add_form_element(theme)
             .add_form_element(event_type)
             .add_element(venue_form)
             .add_form_element(description)
@@ -305,13 +258,13 @@ impl View for DetailsStep<'_> {
                         (t!("event.create.details_step.preview.title", locale = &state.locale))
                     }
                     #preview {
-                        (EventCard::builder()
+                        (FestivalCard::builder()
                             .id(Uuid::nil())
-                            .name(self.details_step.name.as_deref().unwrap_or_default())
+                            .name(&self.form.name)
                             .location(t!("event.create.details_step.preview.location", locale = &state.locale).to_string())
                             .start_time(Local::now())
                             .end_time(Local::now())
-                            .image(self.details_step.image_url.as_ref().map(Url::to_string).unwrap_or_default())
+                            .image(self.form.image_url.as_ref().map_or_default(Url::to_string))
                             .flair(t!("event.create.details_step.preview.flair", locale = &state.locale).to_string())
                             .non_interactive()
                             .build())
@@ -323,24 +276,5 @@ impl View for DetailsStep<'_> {
 
     fn title(&self, state: &UiState) -> std::borrow::Cow<'_, str> {
         t!("event.create.details_step.title", locale = &state.locale)
-    }
-}
-
-#[must_use]
-pub fn render_hidden_inputs(
-    description: Option<&str>,
-    website: Option<&Url>,
-    image_url: Option<&Url>,
-) -> Markup {
-    html! {
-        @if let Some(description) = description {
-            input type="hidden" name="description" value=(description) {}
-        }
-        @if let Some(website) = website {
-            input type="hidden" name="website" value=(website) {}
-        }
-        @if let Some(image_url) = image_url {
-            input type="hidden" name="image_url" value=(image_url) {}
-        }
     }
 }

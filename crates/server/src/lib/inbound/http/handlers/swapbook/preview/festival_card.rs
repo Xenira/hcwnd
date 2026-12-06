@@ -1,14 +1,13 @@
 use actix_web::{
-    get,
+    HttpResponse, Responder, get,
     web::{self, Query},
-    HttpResponse, Responder,
 };
 use chrono::Local;
 use es_entity::prelude::serde_json;
-use maud::{html, Markup, Render as _};
+use maud::{Markup, Render as _, html};
 use serde::{Deserialize, Serialize};
 use ui::{
-    component::{EventCard, Icons},
+    component::{FestivalCard, Icons},
     primitive::{card::Card, chip::Chip},
 };
 use uuid::Uuid;
@@ -20,7 +19,7 @@ pub fn configure(cfg: &mut web::ServiceConfig) {
 }
 
 #[derive(Deserialize)]
-struct EventCardParams {
+struct FestivalCardParams {
     name: String,
     location: String,
     genres: String,
@@ -28,14 +27,23 @@ struct EventCardParams {
 }
 
 #[get("/card")]
-async fn card(query: Query<EventCardParams>) -> Markup {
+async fn card(query: Query<FestivalCardParams>) -> Markup {
     let genres: Vec<String> = query
         .genres
         .split(',')
         .map(|s| s.trim().to_string())
         .collect();
 
-    let one_day = EventCard::builder()
+    let no_image = FestivalCard::builder()
+        .id(Uuid::nil())
+        .name(&query.name)
+        .location(&query.location)
+        .start_time(Local::now())
+        .end_time(Local::now() + chrono::Duration::hours(23))
+        .genres(genres.clone())
+        .build();
+
+    let one_day = FestivalCard::builder()
         .id(Uuid::nil())
         .name(&query.name)
         .location(&query.location)
@@ -45,7 +53,7 @@ async fn card(query: Query<EventCardParams>) -> Markup {
         .genres(genres.clone())
         .build();
 
-    let two_day = EventCard::builder()
+    let two_day = FestivalCard::builder()
         .id(Uuid::nil())
         .name(query.name.clone())
         .location(query.location.clone())
@@ -56,6 +64,7 @@ async fn card(query: Query<EventCardParams>) -> Markup {
         .build();
 
     html! {
+        (no_image)
         (one_day)
         (two_day)
     }
@@ -63,8 +72,8 @@ async fn card(query: Query<EventCardParams>) -> Markup {
 
 pub fn stories() -> Vec<Story> {
     vec![Story {
-        id: "event_card",
-        name: "Event Card",
+        id: "festival_card",
+        name: "Festival Card",
         group: "Components",
         variants: vec![Variant::Metadata {
             name: "card",

@@ -1,40 +1,55 @@
 use std::fmt::Display;
 
 use api::UiState;
-use maud::{html, Markup, Render};
+use maud::{Markup, Render, html};
 use typed_builder::TypedBuilder;
 
 use crate::{
-    component::{icon, Icons},
+    component::{Icons, icon},
     htmx::HxEncoding,
     primitive::button::{Button, ButtonType},
 };
 
 pub trait FormElement: Render {
     fn set_form(&mut self, id: &str);
+    fn render_validated(&self, state: &UiState, validate: bool) -> Markup {
+        self.render()
+    }
+    fn required(&self) -> bool {
+        false
+    }
+    fn validate(&self) -> Option<FormValidation> {
+        None
+    }
+}
+
+pub enum Element<'a> {
+    FormElement(Box<dyn FormElement + 'a>),
+    Render(Markup),
 }
 
 #[derive(TypedBuilder)]
 #[builder(field_defaults(setter(into, strip_option(ignore_invalid, fallback_suffix = "_opt"))))]
 #[builder(mutators(
     #[mutator(requires = [id])]
-    pub fn add_form_element(&mut self, mut element: impl FormElement) -> &mut Self {
-        element.set_form(&self.id);
-        self.elements.push(element.render());
+    pub fn add_form_element(&mut self, element: impl FormElement + 'a) -> &mut Self {
+        self.elements.push(Element::FormElement(Box::new(element)));
 
         self
     }
 
-    pub fn add_element(&mut self, element: impl Render + 'static) -> &mut Self {
-        self.elements.push(element.render());
+    pub fn add_element(&mut self, element: impl Render) -> &mut Self {
+        self.elements.push(Element::Render(element.render()));
 
         self
     }
 ))]
-pub struct Form {
+pub struct Form<'a> {
     id: String,
     url: String,
     submit_label: String,
+    #[builder(setter(!into))]
+    state: &'a UiState,
     #[builder(default)]
     submit_icon: Option<Icons>,
     #[builder(default)]
@@ -52,31 +67,40 @@ pub struct Form {
     #[builder(default)]
     hx_encoding: Option<HxEncoding>,
     #[builder(via_mutators(init = vec![]))]
-    elements: Vec<Markup>,
+    elements: Vec<Element<'a>>,
 }
 
-impl Form {
-    pub fn add_form_element(&mut self, mut element: impl FormElement) -> &mut Self {
-        element.set_form(&self.id);
-        self.elements.push(element.render());
+impl Form<'_> {
+    pub fn add_form_element(&mut self, element: impl FormElement + 'static) -> &mut Self {
+        self.elements.push(Element::FormElement(Box::new(element)));
 
         self
     }
 
-    pub fn add_element(&mut self, element: impl Render + 'static) -> &mut Self {
-        self.elements.push(element.render());
+    pub fn add_element(&mut self, element: impl Render) -> &mut Self {
+        self.elements.push(Element::Render(element.render()));
 
         self
     }
 }
 
-impl Render for Form {
+impl Render for Form<'_> {
     fn render(&self) -> Markup {
+        let valid = self
+            .elements
+            .iter()
+            .filter_map(|e| match e {
+                Element::FormElement(e) => Some(e),
+                _ => None,
+            })
+            .any(|e| !e.validate().is_some());
+
         let submit_button = Button::builder()
             .label(&self.submit_label)
             .button_type(ButtonType::Submit)
             .icon_opt(self.submit_icon.clone())
             .form_id(&self.id)
+            .disabled(!valid)
             .build();
 
         html! {
@@ -97,7 +121,14 @@ impl Render for Form {
                     }
                 }
                 @for element in &self.elements {
-                    (element)
+                    @match element {
+                        Element::FormElement(e) => {
+                            (e.render_validated(&self.state, true))
+                        }
+                        Element::Render(e) => {
+                            (e)
+                        }
+                    }
                 }
                 footer {
                     @if let Some(back_action) = &self.back_action {

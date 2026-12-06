@@ -9,7 +9,7 @@ pub mod autocomplete;
 pub mod button;
 pub mod card;
 pub mod chip;
-pub mod event_card;
+pub mod festival_card;
 pub mod input;
 pub mod nav;
 pub mod select;
@@ -24,7 +24,7 @@ pub fn configure(cfg: &mut web::ServiceConfig) {
         .service(web::scope("/button").configure(button::configure))
         .service(web::scope("/card").configure(card::configure))
         .service(web::scope("/chip").configure(chip::configure))
-        .service(web::scope("/event_card").configure(event_card::configure))
+        .service(web::scope("/festival_card").configure(festival_card::configure))
         .service(web::scope("/input").configure(input::configure))
         .service(web::scope("/nav").configure(nav::configure))
         .service(web::scope("/select").configure(select::configure))

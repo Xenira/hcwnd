@@ -1,6 +1,6 @@
 use std::{borrow::Cow, fmt::Display};
 
-use maud::{html, Markup, Render};
+use maud::{Markup, Render, html};
 use typed_builder::TypedBuilder;
 use uuid::Uuid;
 
@@ -40,10 +40,8 @@ impl Render for SelectOrCreate {
                     .hx_swap(HxSwap::OuterHtml)
                     .build();
                 html! {
-                    div {
-                        (autocomplete)
-                        (new_button)
-                    }
+                    (autocomplete)
+                    (new_button)
                 }
             }
             Self::Selected(selected) => html! { (selected) },

@@ -1,10 +1,9 @@
 use actix_web::{
-    get,
+    HttpResponse, Responder, get,
     web::{self, Query},
-    HttpResponse, Responder,
 };
 use es_entity::prelude::serde_json;
-use maud::{html, Markup, Render as _};
+use maud::{Markup, Render as _, html};
 use serde::{Deserialize, Serialize};
 use ui::{
     component::Icons,
@@ -33,17 +32,15 @@ async fn card(query: Query<CardParams>) -> Markup {
                 h3 { (h) }
             }
         }))
-        .body_opt(query.body.as_ref().map(|b| {
-            html! {
-                p { (b) }
-            }
-        }))
+        .body(html! {
+            p { (query.body.clone().unwrap_or_default()) }
+        })
         .footer_opt(query.footer.as_ref().map(|f| {
             html! {
                 p { (f) }
             }
         }))
-        .image_opt(query.image_url.clone())
+        .image(query.image_url.as_ref())
         .build()
         .render()
 }
