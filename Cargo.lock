@@ -6145,6 +6145,7 @@ dependencies = [
  "typed-builder",
  "url",
  "uuid",
+ "validatrix",
 ]
 
 [[package]]
@@ -6290,6 +6291,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "befb3d53c9e3ec641417685896cbc8cc5bd264d6a2e190c56aaef1af24740d99"
 dependencies = [
  "v_escape-base",
+]
+
+[[package]]
+name = "validatrix"
+version = "0.5.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "65733b759213966b8f6184dcde70dfe0b7b96125db8ae77e949da5daa47241d4"
+dependencies = [
+ "serde",
 ]
 
 [[package]]

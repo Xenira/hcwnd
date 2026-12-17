@@ -3,6 +3,7 @@ use std::fmt::Display;
 use api::UiState;
 use maud::{Markup, Render, html};
 use typed_builder::TypedBuilder;
+use validatrix::DiagnosticError;
 
 use crate::{
     component::{Icons, icon},
@@ -10,8 +11,23 @@ use crate::{
     primitive::button::{Button, ButtonType},
 };
 
+pub trait FormValidationError {
+    fn name(&self) -> &str;
+    fn message(&self, state: &UiState) -> &str;
+}
+
 pub trait FormElement: Render {
     fn set_form(&mut self, id: &str);
+    fn name(&self) -> String;
+    fn add_diagnostic(&mut self, diagnostic: Box<dyn FormValidationError>);
+    fn assign_matching_diagnostic(&mut self, diagnostic: Box<dyn FormValidationError>) -> bool {
+        if self.name() == diagnostic.name() {
+            self.add_diagnostic(diagnostic);
+            true
+        } else {
+            false
+        }
+    }
     fn render_validated(&self, state: &UiState, validate: bool) -> Markup {
         self.render()
     }
@@ -31,7 +47,7 @@ pub enum Element<'a> {
 #[derive(TypedBuilder)]
 #[builder(field_defaults(setter(into, strip_option(ignore_invalid, fallback_suffix = "_opt"))))]
 #[builder(mutators(
-    #[mutator(requires = [id])]
+    #[mutator(requires = [id, validation_result])]
     pub fn add_form_element(&mut self, element: impl FormElement + 'a) -> &mut Self {
         self.elements.push(Element::FormElement(Box::new(element)));
 
@@ -68,6 +84,7 @@ pub struct Form<'a> {
     hx_encoding: Option<HxEncoding>,
     #[builder(via_mutators(init = vec![]))]
     elements: Vec<Element<'a>>,
+    validation_result: Result<(), DiagnosticError>,
 }
 
 impl Form<'_> {
@@ -100,7 +117,7 @@ impl Render for Form<'_> {
             .button_type(ButtonType::Submit)
             .icon_opt(self.submit_icon.clone())
             .form_id(&self.id)
-            .disabled(!valid)
+            .disabled(self.validation_result.is_err())
             .build();
 
         html! {
@@ -182,22 +199,16 @@ impl Display for Method {
 
 #[derive(Debug)]
 pub enum FormValidation {
-    Invalid(String),
     Valid(Option<String>),
-    Required(String),
-    Warning(String),
     Info(String),
+    Warning(String),
+    Error(String),
+    Critical(String),
 }
 
 impl Render for FormValidation {
     fn render(&self) -> Markup {
         match self {
-            FormValidation::Invalid(msg) => html! {
-                span.error {
-                    (icon(&Icons::ValidationError, None))
-                    (msg)
-                }
-            },
             FormValidation::Valid(msg) => html! {
                 span.success {
                     (icon(&Icons::ValidationSuccess, None))
@@ -206,9 +217,9 @@ impl Render for FormValidation {
                     }
                 }
             },
-            FormValidation::Required(msg) => html! {
-                span.error {
-                    (icon(&Icons::ValidationRequired, None))
+            FormValidation::Info(msg) => html! {
+                span.info {
+                    (icon(&Icons::ValidationInfo, None))
                     (msg)
                 }
             },
@@ -218,9 +229,15 @@ impl Render for FormValidation {
                     (msg)
                 }
             },
-            FormValidation::Info(msg) => html! {
-                span.info {
-                    (icon(&Icons::ValidationInfo, None))
+            FormValidation::Error(msg) => html! {
+                span.error {
+                    (icon(&Icons::ValidationError, None))
+                    (msg)
+                }
+            },
+            FormValidation::Critical(msg) => html! {
+                span.error {
+                    (icon(&Icons::ValidationCritical, None))
                     (msg)
                 }
             },

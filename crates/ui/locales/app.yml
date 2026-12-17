@@ -277,3 +277,17 @@ input:
       en: Click to upload %{kind}
     details:
       en: "%{file_type} up to %{max_size} (%{aspect_ratio} ratio preferred)"
+validation:
+  required:
+    en: "%{field} is required."
+  min_length:
+    en: "%{field} must be at least %{min} characters long."
+  max_length:
+    en: "%{field} must be shorter than %{max} characters."
+  format:
+    url:
+      en: "%{field} must be a valid URL."
+    email:
+      en: "%{field} must be a valid email address."
+    invalid_characters:
+      en: "%{field} may not contain '${invalid_char}'."

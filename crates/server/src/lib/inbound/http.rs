@@ -32,6 +32,7 @@ pub mod handlers;
 pub mod mapper;
 pub mod rbac;
 pub mod user;
+pub mod validation;
 
 #[derive(Clone)]
 pub struct AppState {

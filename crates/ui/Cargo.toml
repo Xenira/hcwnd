@@ -21,6 +21,7 @@ rust-i18n = { workspace = true }
 api = { workspace = true }
 typed-builder = "0.23.2"
 color = "0.3.3"
+validatrix = "0.5.0"
 
 [package.metadata.i18n]
 default-locale = "en"
